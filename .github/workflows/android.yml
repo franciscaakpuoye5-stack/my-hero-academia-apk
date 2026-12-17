@@ -26,38 +26,49 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Prepare game
+      - name: Extract game
         run: |
           mkdir -p app
           unzip -q "my-hero-academia-rpg (12).zip" -d app
+
+      - name: Install dependencies
+        run: |
           cd app
           if [ ! -f package.json ]; then
             npm init -y
           fi
+          npm install
           npm install @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7
 
-      - name: Prepare web game
+      - name: Build web game
         run: |
           cd app
-          if grep -q '"build"' package.json; then
+          if node -e "process.exit(require('./package.json').scripts?.build ? 0 : 1)"; then
             npm run build
           fi
 
-          if [ -d dist ]; then
+          if [ -f dist/index.html ]; then
             WEB_DIR=dist
-          elif [ -d build ]; then
+          elif [ -f build/index.html ]; then
             WEB_DIR=build
-          else
+          elif [ -f www/index.html ]; then
             WEB_DIR=www
+          elif [ -f index.html ]; then
             mkdir -p www
-            find . -maxdepth 1 -mindepth 1 ! -name www ! -name android ! -name node_modules ! -name .git -exec cp -r {} www/ \;
+            cp -r index.html ./*.js ./*.css ./*.png ./*.jpg ./*.svg ./*.webp ./*.json www/ 2>/dev/null || true
+            WEB_DIR=www
+          else
+            echo "ERROR: Could not find the game's index.html"
+            find . -maxdepth 4 -name index.html
+            exit 1
           fi
 
           echo "{\"appId\":\"com.herorising.academy\",\"appName\":\"Hero Academy\",\"webDir\":\"$WEB_DIR\"}" > capacitor.config.json
 
-      - name: Add Android platform
+      - name: Create Android project
         run: |
           cd app
+          rm -rf android
           npx cap add android
           npx cap sync android
 
@@ -72,4 +83,3 @@ jobs:
         with:
           name: Hero-Academia-APK
           path: app/android/app/build/outputs/apk/debug/app-debug.apk
-
