@@ -29,7 +29,7 @@ jobs:
       - name: Prepare game
         run: |
           mkdir -p app
-          unzip -q my-hero-academia-game.zip -d app
+          unzip -q "my-hero-academia-rpg (12).zip" -d app
           cd app
           if [ ! -f package.json ]; then
             npm init -y
