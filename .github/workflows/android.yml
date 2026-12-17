@@ -1,1 +1,75 @@
 
+name: Build My Hero Academia APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prepare game
+        run: |
+          mkdir -p app
+          unzip -q my-hero-academia-game.zip -d app
+          cd app
+          if [ ! -f package.json ]; then
+            npm init -y
+          fi
+          npm install @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7
+
+      - name: Prepare web game
+        run: |
+          cd app
+          if grep -q '"build"' package.json; then
+            npm run build
+          fi
+
+          if [ -d dist ]; then
+            WEB_DIR=dist
+          elif [ -d build ]; then
+            WEB_DIR=build
+          else
+            WEB_DIR=www
+            mkdir -p www
+            find . -maxdepth 1 -mindepth 1 ! -name www ! -name android ! -name node_modules ! -name .git -exec cp -r {} www/ \;
+          fi
+
+          echo "{\"appId\":\"com.herorising.academy\",\"appName\":\"Hero Academy\",\"webDir\":\"$WEB_DIR\"}" > capacitor.config.json
+
+      - name: Add Android platform
+        run: |
+          cd app
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hero-Academia-APK
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+
